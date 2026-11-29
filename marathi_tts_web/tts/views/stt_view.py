@@ -34,10 +34,13 @@ def transcribe_audio(request):
         if not is_valid:
             return JsonResponse({"success": False, "error": err_msg}, status=400)
 
-        # Restrict temp suffix to an allowlisted audio extension (prevents path injection)
-        _ALLOWED_AUDIO_EXTS = {'.wav', '.mp3', '.ogg', '.flac', '.m4a', '.webm', '.aac', '.opus'}
+        # Restrict temp suffix to an allowlisted literal audio extension (prevents path injection)
         raw_ext = os.path.splitext(os.path.basename(audio_file.name or ''))[1].lower()
-        suffix = raw_ext if raw_ext in _ALLOWED_AUDIO_EXTS else '.wav'
+        suffix = '.wav'
+        for allowed_ext in ('.wav', '.mp3', '.ogg', '.flac', '.m4a', '.webm', '.aac', '.opus'):
+            if raw_ext == allowed_ext:
+                suffix = allowed_ext
+                break
         with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
             for chunk in audio_file.chunks():
                 tmp.write(chunk)
