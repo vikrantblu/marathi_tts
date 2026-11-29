@@ -63,6 +63,7 @@ if DEBUG:
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
             context.load_cert_chain(
                 certfile=os.path.join(BASE_DIR, 'cert.pem'),
                 keyfile=os.path.join(BASE_DIR, 'key.pem')
@@ -76,8 +77,6 @@ if DEBUG:
         def handle(self):
             self.request.settimeout(60)  # Increased timeout
             super().handle()
-    import ssl
-    ssl._create_default_https_context = ssl._create_unverified_context
 
     # Add these for service worker support in development
     PWA_SERVICE_WORKER_PATH = os.path.join(BASE_DIR, 'static/tts/js/common', 'service-worker.js')

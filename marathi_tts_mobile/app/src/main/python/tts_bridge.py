@@ -355,7 +355,7 @@ def _generate_edge_tts(text: str, language: str, gender: str,
     voice = _EDGE_VOICE_MAP.get((language, gender)) \
         or _EDGE_VOICE_MAP.get((language, "female"))
     if voice is None:
-        log.warning("[edge-tts] No voice for lang=%s gender=%s", language, gender)
+        log.warning("[edge-tts] No voice configured for lang=%s", language)
         return {}
 
     rate_str   = f"{int((speed  - 1.0) * 100):+d}%"
@@ -1186,10 +1186,10 @@ def generate_tts(text: str,
     """
     t0 = time.time()
     log.info("=== generate_tts START | text_len=%d speed=%.2f pitch=%.2f "
-             "volume=%.2f emotion=%s verse=%s lang=%s gender=%s accent=%s "
+             "volume=%.2f emotion=%s verse=%s lang=%s accent=%s "
              "streaming_chunk=%s ===",
              len(text), speed, pitch, volume, emotion, is_verse, language,
-             gender, accent, is_streaming_chunk)
+             accent, is_streaming_chunk)
 
     # Apply accent profile modifiers to speed and pitch
     speed, pitch = _apply_accent(speed, pitch, accent)

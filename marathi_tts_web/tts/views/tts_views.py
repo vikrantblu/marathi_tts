@@ -106,10 +106,11 @@ def cleanup_temp_files(request):
             'deleted': deleted
         })
     except Exception as e:
+        logger.exception("Cleanup temp files failed: %s", e)
         return JsonResponse({
             'success': False,
-            'error': str(e)
-        })
+            'error': 'Failed to clean up temporary files'
+        }, status=500)
 
 def tts_home(request):
     """Render the TTS interface"""
@@ -230,7 +231,7 @@ async def generate_tts(request):
         logger.error(f"TTS generation failed: {str(e)}", exc_info=True)
         return JsonResponse({
             'success': False,
-            'error': str(e)
+            'error': 'Failed to generate audio'
         }, status=500)
 
 async def handle_streaming_tts(text: str, use_advanced: bool):
@@ -269,10 +270,10 @@ async def handle_streaming_tts(text: str, use_advanced: bool):
         )
         
     except Exception as e:
-        logger.error(f"Streaming TTS failed: {str(e)}")
+        logger.error(f"Streaming TTS failed: {str(e)}", exc_info=True)
         return JsonResponse({
             'success': False,
-            'error': str(e)
+            'error': 'Streaming TTS failed'
         }, status=500)
 
 @csrf_protect
@@ -342,17 +343,24 @@ def analyze_emotion_realtime(request):
 def stream_status(request, session_id):
     """Get status of a streaming TTS session"""
     try:
-        # Path traversal prevention: validate session_id is a safe UUID-like string
+        # Path traversal prevention: validate session_id and verify resolved path containment
         from ..utils.security import is_safe_session_id
         if not is_safe_session_id(session_id):
             return JsonResponse({'success': False, 'error': 'Invalid session ID'}, status=400)
 
-        status_path = os.path.join(settings.MEDIA_ROOT, 'tts', 'temp', session_id, 'status.json')
-        
+        base_temp_dir = os.path.realpath(os.path.join(settings.MEDIA_ROOT, 'tts', 'temp'))
+        session_dir = os.path.realpath(os.path.join(base_temp_dir, session_id))
+        if not session_dir.startswith(base_temp_dir + os.sep):
+            return JsonResponse({'success': False, 'error': 'Invalid session ID'}, status=400)
+
+        status_path = os.path.realpath(os.path.join(session_dir, 'status.json'))
+        if not status_path.startswith(session_dir + os.sep):
+            return JsonResponse({'success': False, 'error': 'Invalid session ID'}, status=400)
+
         if not os.path.exists(status_path):
             return JsonResponse({'success': False, 'error': 'Session not found'}, status=404)
-            
-        with open(status_path, 'r') as f:
+
+        with open(status_path, 'r', encoding='utf-8') as f:
             status = json.load(f)
             
         # Add URLs for all processed chunks
@@ -406,7 +414,8 @@ def analyze_emotion_view(request):
             'intensity': result['intensity']
         })
     except Exception as e:
-        return JsonResponse({'success': False, 'error': str(e)})
+        logger.exception("Emotion analysis view failed: %s", e)
+        return JsonResponse({'success': False, 'error': 'Emotion analysis failed'}, status=500)
 
 def generate_audio_streaming(request):
     if request.method == 'POST':

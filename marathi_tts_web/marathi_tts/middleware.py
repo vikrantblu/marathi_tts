@@ -80,7 +80,7 @@ class TTSErrorMiddleware:
             logger.error(f"TTS Error: {str(e)}", exc_info=True)
             return JsonResponse({
                 'error': 'TTS Engine Error',
-                'detail': str(e)
+                'detail': 'An internal error occurred'
             }, status=500)
 
 def get_logger(name):

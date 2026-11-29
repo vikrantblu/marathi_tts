@@ -101,11 +101,10 @@ class MarathiTextCorrector:
                 # 4. Format each paragraph
                 formatted_paras = []
                 for para in paragraphs:
-                    # Remove excessive spaces
-                    clean_para = re.sub(r'\s+', ' ', para).strip()
-                    # Fix punctuation spacing
-                    clean_para = re.sub(r'\s+([,.!?:;)।॥])', r'\1', clean_para)
-                    clean_para = re.sub(r'([,.!?:;(।॥])\s+', r'\1 ', clean_para)
+                    # Collapse whitespace to single ASCII spaces first so punctuation rules run in O(n)
+                    clean_para = ' '.join(para.split())
+                    clean_para = re.sub(r' ([,.!?:;)।॥])', r'\1', clean_para)
+                    clean_para = re.sub(r'([,.!?:;(।॥]) ?', r'\1 ', clean_para).rstrip()
                     formatted_paras.append(clean_para)
                 
                 # 5. Join with proper paragraph spacing
@@ -309,7 +308,7 @@ class MarathiTextCorrector:
             logger.exception(f"Unexpected error during text correction: {str(e)}")
             return {
                 'success': False,
-                'message': f'Error during text correction: {str(e)}',
+                'message': 'Error during text correction',
                 'correctedText': text,
                 'hasChanges': False
             }
@@ -386,10 +385,10 @@ class TextCorrectionService:
             }
 
         except Exception as e:
-            logger.error(f"Error in text service: {str(e)}")
+            logger.error(f"Error in text service: {str(e)}", exc_info=True)
             return {
                 'success': False,
-                'message': str(e),
+                'message': 'Error processing text correction',
                 'correctedText': text,
                 'hasChanges': False
             }
@@ -424,10 +423,10 @@ class TextCorrectionService:
             }
             
         except Exception as e:
-            logger.error(f"Error in text formatting: {str(e)}")
+            logger.error(f"Error in text formatting: {str(e)}", exc_info=True)
             return {
                 'success': False,
-                'message': str(e),
+                'message': 'Error formatting text',
                 'formattedText': text,
                 'hasChanges': False
             }
@@ -445,9 +444,10 @@ class TextCorrectionService:
         return text.strip()
 
     def _fix_punctuation(self, text):
-        """Fix spacing around punctuation"""
-        text = re.sub(r'\s+([।॥\,\.\!\?\:\;])', r'\1', text) 
-        text = re.sub(r'([।॥\,\.\!\?\:\;])\s+', r'\1 ', text)
+        """Fix spacing around punctuation in linear O(n) time."""
+        text = ' '.join(text.split())
+        text = re.sub(r' ([।॥\,\.\!\?\:\;])', r'\1', text)
+        text = re.sub(r'([।॥\,\.\!\?\:\;]) ?', r'\1 ', text).rstrip()
         return text
 
     def _count_changes(self, original_text, corrected_text):
@@ -512,7 +512,7 @@ class TextCorrectionService:
             logger.exception(f"Unexpected error during text correction: {str(e)}")
             return {
                 'success': False,
-                'message': f"Error during text correction: {str(e)}",
+                'message': 'Error during text correction',
                 'correctedText': text,
                 'hasChanges': False
             }
@@ -546,10 +546,10 @@ def correct_text_para(request):
         return JsonResponse(result)
         
     except Exception as e:
-        logger.error(f"Error in word correction: {str(e)}")
+        logger.error(f"Error in word correction: {str(e)}", exc_info=True)
         return JsonResponse({
             'success': False,
-            'message': str(e)
+            'message': 'Failed to process text correction'
         }, status=500)
 
 @csrf_protect
@@ -573,11 +573,11 @@ def format_text(request):
         return JsonResponse(result)
         
     except Exception as e:
-        logger.error(f"Error in text formatting: {str(e)}")
+        logger.error(f"Error in text formatting: {str(e)}", exc_info=True)
         return JsonResponse({
-            'success': False,  
-            'message': str(e),
-            'formattedText': text if 'text' in locals() else '',
+            'success': False,
+            'message': 'Failed to format text',
+            'formattedText': '',
             'hasChanges': False
         }, status=500)
 

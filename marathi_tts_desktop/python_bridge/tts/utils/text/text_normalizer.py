@@ -44,10 +44,26 @@ class MarathiTextNormalizer:
             # Strip verse numbers after dandas: ॥ 1 ॥, ॥१२॥, ॥ ३ ॥ etc.
             # Keep only the closing ॥ (the number is just a verse count)
             text = re.sub(r'॥\s*[0-9०-९]+\s*॥', '॥', text)
-            # Also strip standalone numbers at line ends before ॥
-            text = re.sub(r'\s+[0-9०-९]+\s*॥', ' ॥', text)
-            # Strip standalone numbers at line ends (verse numbering)
-            text = re.sub(r'\s+[0-9०-९]+\s*$', '', text, flags=re.MULTILINE)
+            # Strip standalone numbers before ॥ and at line ends using linear string
+            # trimming to avoid polynomial regex backtracking on long whitespace runs.
+            _verse_digits = '0123456789०१२३४५६७८९'
+            if '॥' in text:
+                _danda_parts = text.split('॥')
+                for _idx in range(len(_danda_parts) - 1):
+                    _trimmed = _danda_parts[_idx].rstrip()
+                    _no_num = _trimmed.rstrip(_verse_digits)
+                    if len(_no_num) < len(_trimmed) and _no_num and _no_num[-1].isspace():
+                        _danda_parts[_idx] = _no_num.rstrip() + ' '
+                text = '॥'.join(_danda_parts)
+            _norm_lines = []
+            for _raw_line in text.split('\n'):
+                _trimmed = _raw_line.rstrip()
+                _no_num = _trimmed.rstrip(_verse_digits)
+                if len(_no_num) < len(_trimmed) and _no_num and _no_num[-1].isspace():
+                    _norm_lines.append(_no_num.rstrip())
+                else:
+                    _norm_lines.append(_raw_line)
+            text = '\n'.join(_norm_lines)
             
             # Handle hyphens in Marathi words that represent eyelash-ra (ऱ्)
             # क-हा, क-हे, टाळक-या → कऱ्हा, कऱ्हे, टाळकऱ्या
@@ -102,13 +118,13 @@ class MarathiTextNormalizer:
             for old, new in replacements.items():
                 text = text.replace(old, new)
             
-            # Fix pause markers and spacing
-            text = re.sub(r'([^।\d])\s*\n\s*([^।\d])', r'\1। \2', text)
+            # Fix pause markers and spacing (keep character classes disjoint from whitespace)
+            text = re.sub(r'([^।\d\s])[ \t]*\n[ \t]*([^।\d\s])', r'\1। \2', text)
             text = re.sub(r'।+', '।', text)
             text = re.sub(r'\s+', ' ', text)
             text = text.replace('। ।', '।')
-            text = re.sub(r'।\s*', '। ', text)
-            text = re.sub(r'\s*।', ' ।', text)
+            text = text.replace('। ', '।').replace('।', '। ')
+            text = text.replace(' ।', '।').replace('।', ' ।')
             
             # Restore time format dots
             text = text.replace('__DOT__', '.')

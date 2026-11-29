@@ -223,20 +223,48 @@ def convert_phone_number(text: str) -> str:
     return text
 
 
-def convert_percentage(text: str) -> str:
-    """Convert percentage to spoken form: 45% → पंचेचाळीस टक्के"""
-    def _replace_pct(m):
-        num_str = m.group(1).translate(DEVANAGARI_TO_ARABIC)
-        if '.' in num_str:
-            integer_part, decimal_part = num_str.split('.', 1)
-            result = number_to_marathi_words(int(integer_part))
-            result += ' दशांश ' + _decimal_to_words(decimal_part)
-        else:
-            result = number_to_marathi_words(int(num_str))
-        return result + ' टक्के'
+_PCT_DIGITS = frozenset('0123456789०१२३४५६७८९')
 
-    text = re.sub(r'([०-९\d]+(?:\.[०-९\d]+)?)\s*%', _replace_pct, text)
-    return text
+
+def convert_percentage(text: str) -> str:
+    """Convert percentage to spoken form: 45% → पंचेचाळीस टक्के in linear O(n) time."""
+    if '%' not in text:
+        return text
+
+    out = []
+    last = 0
+    pct_idx = text.find('%')
+    while pct_idx != -1:
+        num_end = pct_idx
+        while num_end > last and text[num_end - 1].isspace():
+            num_end -= 1
+
+        cur = num_end
+        while cur > last and text[cur - 1] in _PCT_DIGITS:
+            cur -= 1
+
+        if cur < num_end:
+            if cur >= last + 2 and text[cur - 1] == '.' and text[cur - 2] in _PCT_DIGITS:
+                cur -= 1
+                while cur > last and text[cur - 1] in _PCT_DIGITS:
+                    cur -= 1
+            num_str = text[cur:num_end].translate(DEVANAGARI_TO_ARABIC)
+            if '.' in num_str:
+                integer_part, decimal_part = num_str.split('.', 1)
+                result = number_to_marathi_words(int(integer_part))
+                result += ' दशांश ' + _decimal_to_words(decimal_part)
+            else:
+                result = number_to_marathi_words(int(num_str))
+            out.append(text[last:cur])
+            out.append(result + ' टक्के')
+        else:
+            out.append(text[last:pct_idx + 1])
+
+        last = pct_idx + 1
+        pct_idx = text.find('%', last)
+
+    out.append(text[last:])
+    return ''.join(out)
 
 
 def convert_ordinal(text: str) -> str:

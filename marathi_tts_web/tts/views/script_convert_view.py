@@ -46,10 +46,11 @@ def convert_script(request):
         })
 
     except (json.JSONDecodeError, ValueError) as exc:
-        return JsonResponse({"success": False, "error": f"Invalid request: {exc}"}, status=400)
+        logger.warning("Invalid script conversion request: %s", exc)
+        return JsonResponse({"success": False, "error": "Invalid request payload"}, status=400)
     except Exception as exc:
         logger.exception("Script conversion failed: %s", exc)
-        return JsonResponse({"success": False, "error": str(exc)}, status=500)
+        return JsonResponse({"success": False, "error": "Script conversion failed"}, status=500)
 
 
 def _convert(text: str, mode: str) -> str:

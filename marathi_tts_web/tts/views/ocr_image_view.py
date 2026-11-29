@@ -52,7 +52,7 @@ def extract_text_from_image(request):
         elif image.mode == 'L':
             image = image.convert('RGB')
         
-        logger.info(f"Processing image: {filename}, size: {image.size}")
+        logger.info("Processing image: %s, size: %s", getattr(image_data, 'name', '<upload>'), image.size)
         
         # Use improved preprocessing pipeline
         processed_image = preprocess_image_for_ocr(image)
@@ -83,8 +83,8 @@ def extract_text_from_image(request):
         })
         
     except Exception as e:
-        logger.error(f"OCR Error: {str(e)}")
+        logger.error(f"OCR Error: {str(e)}", exc_info=True)
         return JsonResponse({
-            'success': False, 
-            'error': f'मजकूर मिळवण्यात त्रुटी आली: {str(e)}'
+            'success': False,
+            'error': 'मजकूर मिळवण्यात त्रुटी आली'
         }, status=500)

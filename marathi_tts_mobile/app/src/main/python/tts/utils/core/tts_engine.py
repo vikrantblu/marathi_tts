@@ -85,7 +85,7 @@ class TTSEngine:
         3. G2P engine — conjunct preservation, anusvara/visarga context rules
         4. Pronunciation — remaining regex-based fixes (safe patterns only)
         """
-        logger.debug(f"Original text: {text}")
+        logger.debug("Preprocessing Marathi text (%d chars)", len(text))
         
         # Step 1: Grammar — clean junk, fix spelling, sandhi, vibhakti,
         #         gender agreement, word order, add missing punctuation
@@ -105,7 +105,7 @@ class TTSEngine:
         text = self.text_processor._fix_pronunciation(text)
         text = self.text_processor._process_marathi(text)
         
-        logger.debug(f"Processed text: {text}")
+        logger.debug("Preprocessed Marathi text (%d chars)", len(text))
         return text
 
     def preprocess_verse_text(self, text: str) -> str:
@@ -120,7 +120,7 @@ class TTSEngine:
         
         Preserves newline structure for verse segmentation.
         """
-        logger.debug(f"Verse preprocessing: {text[:100]}...")
+        logger.debug("Verse preprocessing (%d chars)", len(text))
         
         # Light cleanup only — no grammar corrections
         from tts.utils.text.marathi_grammar import extract_and_clean
@@ -219,7 +219,13 @@ class TTSEngine:
             else:
                 text = self.preprocess_marathi_text(text)
             
-            logger.info(f"Processing text of length: {len(text)}, lang={language}, engine={engine_choice}, gender={gender}, verse={is_verse}")
+            logger.info(
+                "Processing text of length: %d, lang=%s, engine=%s, verse=%s",
+                len(text),
+                language,
+                engine_choice,
+                is_verse,
+            )
             
             if not text or not text.strip():
                 logger.error("Empty text provided for TTS generation")
@@ -370,8 +376,11 @@ class TTSEngine:
                     }.get(effective, [])
                     for fb_lang in fallbacks:
                         logger.warning(
-                            f"Batch {batch_idx} failed with lang='{effective}', "
-                            f"retrying with lang='{fb_lang}': '{batch_text[:60]}'"
+                            "Batch %d failed with lang='%s', retrying with lang='%s' (len=%d)",
+                            batch_idx,
+                            effective,
+                            fb_lang,
+                            len(batch_text),
                         )
                         orig_lang = self._current_language
                         self._current_language = fb_lang
@@ -380,7 +389,7 @@ class TTSEngine:
                         if seg_audio_path:
                             break
                 if not seg_audio_path:
-                    logger.error(f"Permanently failed batch {batch_idx}: '{batch_text[:60]}' — skipping")
+                    logger.error("Permanently failed batch %d (len=%d) — skipping", batch_idx, len(batch_text))
                     continue
                 temp_paths.append(seg_audio_path)
                 
@@ -463,7 +472,7 @@ class TTSEngine:
 
             # Safety: skip if text has no speakable characters
             if not text or not re.search(r'[\u0900-\u097F\u0980-\u09FFa-zA-Z0-9]', text):
-                logger.debug(f"Skipping non-speakable text: '{text[:40]}'")
+                logger.debug("Skipping non-speakable text (%d chars)", len(text) if text else 0)
                 return None
 
             # Generate base audio file

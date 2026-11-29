@@ -18,6 +18,7 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_protect, csrf_exempt
 from django.views.decorators.http import require_http_methods
 from ..utils.text.text_processor import clean_text, clean_web_text, is_marathi_text, is_ocr_garbage
+from ..utils.security import extract_js_json_object, is_abhyaskosh_host, is_safe_url, safe_http_get
 
 
 # ---------------------------------------------------------------------------
@@ -33,11 +34,11 @@ def _try_abhyaskosh(html: str, url: str) -> str:
     """
     lines = []
 
-    # Extract chapter metadata
-    m = re.search(r'var\s+adhyayStr\s*=\s*(\{.*?\});', html, re.DOTALL)
-    if m:
+    # Extract chapter metadata (linear-time brace scanner prevents ReDoS)
+    adhyay_raw = extract_js_json_object(html, 'adhyayStr')
+    if adhyay_raw:
         try:
-            data = json.loads(m.group(1))
+            data = json.loads(adhyay_raw)
             entries = data.get('data', [])
             if entries:
                 e = entries[0]
@@ -51,10 +52,10 @@ def _try_abhyaskosh(html: str, url: str) -> str:
             pass
 
     # Extract Ovis (Jnaneshwari verses) — primary content
-    m = re.search(r'var\s+oviStr\s*=\s*(\{.*?\})\s*;', html, re.DOTALL)
-    if m:
+    ovi_raw = extract_js_json_object(html, 'oviStr')
+    if ovi_raw:
         try:
-            data = json.loads(m.group(1))
+            data = json.loads(ovi_raw)
             for ovi in data.get('data', []):
                 text = ovi.get('text', '').strip()
                 if text:
@@ -63,10 +64,9 @@ def _try_abhyaskosh(html: str, url: str) -> str:
             pass
 
     # Extract Shlokas (Gita verses embedded with chapter)
-    m = re.search(r'var\s+shlokaStr\s*=\s*(\{.*?\})\s*;', html, re.DOTALL)
-    if m:
-        raw_json = m.group(1)
-        raw_json = re.sub(r',\s*([}\]])', r'\1', raw_json)
+    shloka_raw = extract_js_json_object(html, 'shlokaStr')
+    if shloka_raw:
+        raw_json = re.sub(r',\s*([}\]])', r'\1', shloka_raw)
         try:
             data = json.loads(raw_json)
             for shloka in data.get('data', []):
@@ -77,17 +77,16 @@ def _try_abhyaskosh(html: str, url: str) -> str:
             pass
 
     # Extract chapter conclusion
-    try:
-        m2 = re.search(r'var\s+adhyayStr\s*=\s*(\{.*?\});', html, re.DOTALL)
-        if m2:
-            data = json.loads(m2.group(1))
+    if adhyay_raw:
+        try:
+            data = json.loads(adhyay_raw)
             entries = data.get('data', [])
             if entries:
                 conclusion = entries[0].get('conclusion', '')
                 if conclusion:
                     lines.append(conclusion)
-    except Exception:
-        pass
+        except Exception:
+            pass
 
     result = '\n'.join(lines)
     logger.info("[abhyaskosh] Extracted %d lines, %d chars", len(lines), len(result))
@@ -95,8 +94,8 @@ def _try_abhyaskosh(html: str, url: str) -> str:
 
 
 def _is_abhyaskosh_url(url: str) -> bool:
-    """Check if URL belongs to abhyaskosh.org."""
-    return 'abhyaskosh.org' in url.lower()
+    """Check if URL hostname belongs to abhyaskosh.org."""
+    return is_abhyaskosh_host(url)
 
 
 @csrf_protect
@@ -110,7 +109,6 @@ def fetch_website_content(request):
             return JsonResponse({'success': False, 'error': 'URL is required'})
 
         # SSRF prevention: validate URL scheme and reject private/internal IPs
-        from ..utils.security import is_safe_url
         if not is_safe_url(url):
             return JsonResponse({'success': False, 'error': 'Invalid or blocked URL'}, status=400)
         
@@ -121,7 +119,7 @@ def fetch_website_content(request):
                 'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
                 'Accept-Language': 'mr,hi;q=0.9,en;q=0.8',
             }
-            response = requests.get(url, headers=headers, verify=True, timeout=20)
+            response = safe_http_get(url, headers=headers, timeout=20)
             response.raise_for_status()
 
             # Handle encoding — respect HTTP header, then meta charset, then fallback
@@ -230,11 +228,11 @@ def extract_text_from_image_url(img_url):
         except Exception:
             preprocess_image_for_ocr = None
 
-        # Download image
+        # Download image via SSRF-safe DNS-pinned fetcher
         img_headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
         }
-        response = requests.get(img_url, headers=img_headers, stream=True, verify=True, timeout=10)
+        response = safe_http_get(img_url, headers=img_headers, timeout=10)
         response.raise_for_status()
         
         # Open image from response content

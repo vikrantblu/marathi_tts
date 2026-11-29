@@ -91,13 +91,11 @@ def extract_pdf_text(request):
             return JsonResponse({'success': True, 'text': best_text.strip()})
 
         except Exception as e:
-            import traceback
-            logger.error(f"PDF extraction error: {str(e)}")
-            logger.error(traceback.format_exc())
+            logger.exception("PDF extraction error: %s", e)
             return JsonResponse({
                 'success': False,
-                'error': f'PDF प्रक्रिया त्रुटी: {str(e)}'
-            })
+                'error': 'PDF प्रक्रिया त्रुटी आली'
+            }, status=500)
 
     return JsonResponse({'success': False, 'error': 'No PDF file provided'})
 

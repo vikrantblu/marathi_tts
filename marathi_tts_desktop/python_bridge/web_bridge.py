@@ -72,6 +72,38 @@ _HEADERS = {
 # Special site handlers — for JS-heavy sites that embed content in <script>
 # ---------------------------------------------------------------------------
 
+def _extract_js_json_object(html: str, var_name: str):
+    """Extract a JS `var <var_name> = {...};` JSON object in O(n) without regex backtracking."""
+    marker = re.search(rf'\bvar\s+{re.escape(var_name)}\s*=\s*\{{', html)
+    if not marker:
+        return None
+    start = marker.end() - 1
+    depth = 0
+    in_string = False
+    quote_char = ''
+    escaped = False
+    for idx in range(start, len(html)):
+        ch = html[idx]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == '\\':
+                escaped = True
+            elif ch == quote_char:
+                in_string = False
+        else:
+            if ch in ('"', "'"):
+                in_string = True
+                quote_char = ch
+            elif ch == '{':
+                depth += 1
+            elif ch == '}':
+                depth -= 1
+                if depth == 0:
+                    return html[start:idx + 1]
+    return None
+
+
 def _try_abhyaskosh(html: str, url: str) -> str:
     """Extract Jnaneshwari / Gita content from abhyaskosh.org.
 
@@ -84,10 +116,10 @@ def _try_abhyaskosh(html: str, url: str) -> str:
     lines = []
 
     # Extract chapter metadata
-    m = re.search(r'var\s+adhyayStr\s*=\s*(\{.*?\});', html, re.DOTALL)
-    if m:
+    adhyay_raw = _extract_js_json_object(html, 'adhyayStr')
+    if adhyay_raw:
         try:
-            data = _json.loads(m.group(1))
+            data = _json.loads(adhyay_raw)
             entries = data.get('data', [])
             if entries:
                 e = entries[0]
@@ -101,10 +133,10 @@ def _try_abhyaskosh(html: str, url: str) -> str:
             pass
 
     # Extract Ovis (Jnaneshwari verses) — primary content
-    m = re.search(r'var\s+oviStr\s*=\s*(\{.*?\})\s*;', html, re.DOTALL)
-    if m:
+    ovi_raw = _extract_js_json_object(html, 'oviStr')
+    if ovi_raw:
         try:
-            data = _json.loads(m.group(1))
+            data = _json.loads(ovi_raw)
             for ovi in data.get('data', []):
                 text = ovi.get('text', '').strip()
                 if text:
@@ -113,10 +145,9 @@ def _try_abhyaskosh(html: str, url: str) -> str:
             pass
 
     # Extract Shlokas (Gita verses embedded with chapter)
-    m = re.search(r'var\s+shlokaStr\s*=\s*(\{.*?\})\s*;', html, re.DOTALL)
-    if m:
-        raw_json = m.group(1)
-        raw_json = re.sub(r',\s*([}\]])', r'\1', raw_json)
+    shloka_raw = _extract_js_json_object(html, 'shlokaStr')
+    if shloka_raw:
+        raw_json = re.sub(r',\s*([}\]])', r'\1', shloka_raw)
         try:
             data = _json.loads(raw_json)
             for shloka in data.get('data', []):
@@ -127,17 +158,16 @@ def _try_abhyaskosh(html: str, url: str) -> str:
             pass
 
     # Extract chapter conclusion
-    try:
-        m2 = re.search(r'var\s+adhyayStr\s*=\s*(\{.*?\});', html, re.DOTALL)
-        if m2:
-            data = _json.loads(m2.group(1))
+    if adhyay_raw:
+        try:
+            data = _json.loads(adhyay_raw)
             entries = data.get('data', [])
             if entries:
                 conclusion = entries[0].get('conclusion', '')
                 if conclusion:
                     lines.append(conclusion)
-    except Exception:
-        pass
+        except Exception:
+            pass
 
     result = '\n'.join(lines)
     log.info("[abhyaskosh] Extracted %d lines, %d chars", len(lines), len(result))
@@ -145,8 +175,10 @@ def _try_abhyaskosh(html: str, url: str) -> str:
 
 
 def _is_abhyaskosh_url(url: str) -> bool:
-    """Check if URL belongs to abhyaskosh.org."""
-    return 'abhyaskosh.org' in url.lower()
+    """Check if parsed URL hostname belongs to abhyaskosh.org."""
+    from urllib.parse import urlparse
+    host = (urlparse(url).hostname or '').lower().rstrip('.')
+    return host == 'abhyaskosh.org' or host.endswith('.abhyaskosh.org')
 
 
 def _clean_text(raw: str) -> str:
@@ -173,10 +205,12 @@ def _ocr_image_url(img_url: str, base_url: str) -> str:
         import pytesseract  # type: ignore
 
         if not img_url.startswith("http"):
-            base = "/".join(base_url.split("/")[:3])
-            img_url = base + ("" if img_url.startswith("/") else "/") + img_url
+            from urllib.parse import urljoin
+            img_url = urljoin(base_url, img_url)
+        if not _is_safe_url(img_url):
+            return ""
 
-        resp = requests.get(img_url, timeout=8, headers=_HEADERS)
+        resp = requests.get(img_url, timeout=8, headers=_HEADERS, verify=True)
         img = Image.open(_io.BytesIO(resp.content))
         text = pytesseract.image_to_string(img, lang="mar+hin")
         log.debug("Image OCR from %s | chars=%d", img_url[:60], len(text))

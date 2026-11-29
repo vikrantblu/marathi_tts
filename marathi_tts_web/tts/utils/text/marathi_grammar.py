@@ -78,15 +78,38 @@ def extract_and_clean(text: str) -> str:
     text = text.lstrip('\uFEFF')
     text = text.replace('\r\n', '\n').replace('\r', '\n')
 
-    # Remove HTML tags
-    text = re.sub(r'<[^>]+>', ' ', text)     # HTML element tags
+    # Remove HTML tags (exclude '<' inside class so unclosed tags stay O(n))
+    text = re.sub(r'<[^<>]+>', ' ', text)    # HTML element tags
     text = re.sub(r'&[a-zA-Z]+;', ' ', text) # HTML entities (&amp; etc.)
     text = re.sub(r'&#\d+;', ' ', text)       # Numeric HTML entities
 
-    # Remove URLs and emails
+    # Remove URLs and emails (linear-time email scan avoids ReDoS on '+'/'.' runs)
     text = re.sub(r'https?://\S+', '', text)
     text = re.sub(r'www\.\S+', '', text)
-    text = re.sub(r'[\w.+-]+@[\w-]+\.[\w.-]+', '', text)
+    if '@' in text:
+        _local_chars = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._+-")
+        _domain_chars = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-")
+        _parts = []
+        _last = 0
+        _n = len(text)
+        _at = text.find('@')
+        while _at != -1:
+            _s = _at
+            while _s > _last and text[_s - 1] in _local_chars:
+                _s -= 1
+            _e = _at + 1
+            while _e < _n and text[_e] in _domain_chars:
+                _e += 1
+            _dom = text[_at + 1:_e].rstrip('.')
+            _e_trim = _at + 1 + len(_dom)
+            if _s < _at and '.' in _dom and not _dom.startswith('.'):
+                _parts.append(text[_last:_s])
+                _last = _e_trim
+                _at = text.find('@', _last)
+            else:
+                _at = text.find('@', _at + 1)
+        _parts.append(text[_last:])
+        text = ''.join(_parts)
 
     # Remove page/chapter markers like "पृष्ठ ३", "--- Page 5 ---"
     text = re.sub(r'[-–—=_]{3,}.*?[-–—=_]{3,}', '', text)
@@ -97,7 +120,8 @@ def extract_and_clean(text: str) -> str:
     text = re.sub(r'॥\s*[०-९0-9]+\s*॥', '॥', text)
 
     # Remove parenthesised editorial annotations: (ऽऽऽ), (पाठभेद), (टीका) etc.
-    text = re.sub(r'\([^)]*\)', '', text)
+    # Exclude '(' inside class so nested/unclosed parentheses remain O(n).
+    text = re.sub(r'\([^()]*\)', '', text)
 
     # Remove pure separator lines: **** or ---- or ==== (whole line)
     text = re.sub(r'^\s*[*\-=_#]+\s*$', '', text, flags=re.MULTILINE)

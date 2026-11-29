@@ -198,11 +198,10 @@ python scripts/preprocess_data.py
 # 3. Train correction model
 python scripts/train_model.py
 
-# 4. Train VITS voice model
+# 4. Train VITS voice model (Coqui) or build & fine-tune a Piper dataset
 python mytts/train_vits.py
-
-# 5. Synthesize test audio
-python custom-tts-voice-model/scripts/synthesize.py
+python custom-tts-voice-model/scripts/run_pipeline.py --recordings ../recordings --output custom-tts-voice-model/data/piper_dataset
+python custom-tts-voice-model/scripts/train_piper.py --dataset custom-tts-voice-model/data/piper_dataset
 ```
 
 See [`custom-tts-voice-model/README.md`](custom-tts-voice-model/README.md) and [`tts_features.md`](tts_features.md) for detailed guidance.
