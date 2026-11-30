@@ -1,6 +1,6 @@
 # FEAT-50 Piper TTS dataset & voice-training pipeline dependencies.
 # Exact pins ensure reproducible preprocessing and concrete SBOM resolution.
-numpy==2.1.3
-librosa==0.10.2.post1
-soundfile==0.12.1
+numpy==2.2.6
+librosa==0.11.0
+soundfile==0.14.0
 pydub==0.25.1
