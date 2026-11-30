@@ -1,57 +1,57 @@
 # ─── Django core ─────────────────────────────────────────────────────────────
-Django>=5.2.11
+Django>=6.1.3
 djangorestframework==3.18.3
-django-cors-headers==4.6.0
-gunicorn>=21.2.0
+django-cors-headers==4.9.0
+gunicorn>=27.0.1
 
 # ─── Text-to-Speech ──────────────────────────────────────────────────────────
-gTTS==2.5.1
+gTTS==2.5.4
 
 # ─── Audio processing ────────────────────────────────────────────────────────
 pydub==0.25.1
-librosa>=0.10.0
-scipy>=1.11.2
-soundfile>=0.12.0
-pedalboard>=0.9.0
+librosa>=1.0.1
+scipy>=1.18.1
+soundfile>=0.14.0
+pedalboard>=0.9.26
 
 # ─── OCR ─────────────────────────────────────────────────────────────────────
 pytesseract>=0.3.13
-pypdf>=3.9.0
-click>=8.3.3
-pdf2image>=1.17.0
+pypdf>=7.2.0
+click>=8.5.1
+pdf2image>=1.17.1
 
 # ─── Web scraping ────────────────────────────────────────────────────────────
-beautifulsoup4>=4.12.0
-requests>=2.31.0
-certifi>=2024.0.0
+beautifulsoup4>=4.15.0
+requests>=2.34.2
+certifi>=2026.11.20
 
 # ─── NLP / AI ────────────────────────────────────────────────────────────────
-torch>=2.0.0
-transformers>=4.30.0
-sentencepiece>=0.1.99
-accelerate>=0.21.0
-tensorflow>=2.12.0
+torch>=2.15.0
+transformers>=5.24.1
+sentencepiece>=0.2.3
+accelerate>=1.16.0
+tensorflow>=2.21.0
 Morfessor>=2.0.6
 indic-nlp-library>=0.92
-indic-transliteration>=2.3.0
+indic-transliteration>=2.3.83
 
 # ─── Speech-to-Text ──────────────────────────────────────────────────────────
 openai-whisper
 
 # ─── Data processing ─────────────────────────────────────────────────────────
-numpy>=2.1.0
-numba>=0.56.4
-pandas>=2.2.0
-python-dateutil>=2.9.0
-pytz>=2024.0
-sqlparse>=0.5.0
+numpy>=2.5.5
+numba>=0.68.1
+pandas>=3.1.1
+python-dateutil>=4.0.0
+pytz>=2026.6
+sqlparse>=0.6.1
 
 # ─── Environment ─────────────────────────────────────────────────────────────
-python-dotenv>=1.0.1
+python-dotenv>=1.2.4
 
 # ─── Development & testing ───────────────────────────────────────────────────
-django-debug-toolbar>=4.0.0
-pytest>=7.0.0
-pytest-django>=4.8.0
-coverage>=7.0.0
-black>=24.0.0
+django-debug-toolbar>=8.0.0
+pytest>=9.2.0
+pytest-django>=4.14.0
+coverage>=7.17.5
+black>=26.10.1
